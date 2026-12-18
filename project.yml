@@ -1,0 +1,61 @@
+name: Prunebar
+options:
+  bundleIdPrefix: io.github.benjagc2002
+  deploymentTarget:
+    macOS: "14.0"
+  xcodeVersion: "16.0"
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_HARDENED_RUNTIME: YES
+    COMBINE_HIDPI_IMAGES: YES
+
+targets:
+  Prunebar:
+    type: application
+    platform: macOS
+    sources:
+      - path: Prunebar
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.benjagc2002.prunebar
+        PRODUCT_NAME: Prunebar
+        INFOPLIST_FILE: Prunebar/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/../Frameworks"
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_APP_SANDBOX: NO
+
+  PrunebarTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Prunebar/Core
+      - path: PrunebarTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.benjagc2002.prunebar.tests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+
+schemes:
+  Prunebar:
+    build:
+      targets:
+        Prunebar: all
+        PrunebarTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - PrunebarTests
