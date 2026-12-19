@@ -6,6 +6,8 @@ Built with Swift 6 and SwiftUI. No Electron, no background daemons, and zero thi
 
 **[⬇ Download Prunebar for macOS](https://github.com/benjagc2002/prunebar/releases/latest/download/Prunebar.dmg)** — signed and notarized by Apple, macOS 14 Sonoma or later. Open the disk image and drag Prunebar to Applications. Or with Homebrew: `brew tap benjagc2002/tap && brew trust benjagc2002/tap && brew install --cask prunebar`.
 
+<p align="center"><img src="docs/edge-demo.gif" width="480" alt="Pointing at the left edge slides Prunebar open"></p>
+
 ## The Problem
 
 AI coding agents love `git worktree` — every session spins up an isolated checkout under `.claude/worktrees/`, sibling folders, or workspace directories. Weeks later, dozens of forgotten worktrees sit around with full `node_modules/`, `build/`, `Pods/`, or `target/` trees quietly consuming tens of gigabytes of disk space.

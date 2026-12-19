@@ -86,6 +86,22 @@ enum SnapshotExporter {
             render(scene.environment(\.colorScheme, .dark).fixedSize(), scheme: .dark,
                    to: dir.appendingPathComponent("\(name)-\(isOpen ? "open" : "collapsed").png"))
         }
+        // `-edgeAnimation YES`: the hover loop as numbered frames for the README GIF.
+        if UserDefaults.standard.bool(forKey: "edgeAnimation") {
+            let anim = dir.appendingPathComponent("anim", isDirectory: true)
+            try? FileManager.default.createDirectory(at: anim, withIntermediateDirectories: true)
+            for (i, f) in EdgeDemoAnimation.frames().enumerated() {
+                let url = anim.appendingPathComponent(String(format: "frame-%03d.png", i))
+                let content: EdgeContentBuilder = { kind, size in
+                    AnyView(PrunebarEdgeContent(summary: demo, kind: kind, size: size))
+                }
+                let scene = EdgePreviewScene(screen: plain, placement: .left(position: 0.35), open: false,
+                                             accent: PrunebarEdge.accent, needsAttention: demo.needsAttention,
+                                             attention: PrunebarEdge.attention, content: content,
+                                             amount: f.amount, pointerTravel: f.travel, pointerRest: CGPoint(x: 400, y: 330))
+                render(scene.environment(\.colorScheme, .dark).fixedSize(), scheme: .dark, to: url)
+            }
+        }
         for (code, path) in [("en", Bundle.main.path(forResource: "en", ofType: "lproj")),
                              ("es", Bundle.main.path(forResource: "es", ofType: "lproj"))] {
             guard let path, let bundle = Bundle(path: path) else { continue }
