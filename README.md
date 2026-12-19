@@ -4,7 +4,7 @@ A native macOS menu bar app that finds git worktrees left behind by AI coding ag
 
 Built with Swift 6 and SwiftUI. No Electron, no background daemons, and zero third-party dependencies.
 
-**[⬇ Download Prunebar for macOS](https://github.com/benjagc2002/prunebar/releases/latest/download/Prunebar.dmg)** — signed and notarized by Apple, macOS 14 Sonoma or later. Open the disk image and drag Prunebar to Applications.
+**[⬇ Download Prunebar for macOS](https://github.com/benjagc2002/prunebar/releases/latest/download/Prunebar.dmg)** — signed and notarized by Apple, macOS 14 Sonoma or later. Open the disk image and drag Prunebar to Applications. Or with Homebrew: `brew tap benjagc2002/tap && brew trust benjagc2002/tap && brew install --cask prunebar`.
 
 ## The Problem
 
