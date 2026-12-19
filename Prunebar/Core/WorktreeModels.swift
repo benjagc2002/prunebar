@@ -15,6 +15,16 @@ enum SafetyClass: String, Codable, Sendable, CaseIterable {
         }
     }
 
+    /// Short enough for a legend chip.
+    var shortLabel: String {
+        switch self {
+        case .safe: "Safe"
+        case .review: "Review"
+        case .unpushed: "Unpushed"
+        case .dirtyLocked: "Dirty"
+        }
+    }
+
     var detailedLabel: String {
         switch self {
         case .safe: "Safe to remove — clean and merged or pushed"

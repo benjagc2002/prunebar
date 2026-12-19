@@ -4,6 +4,8 @@ struct WorktreeRowView: View {
     let item: WorktreeItem
     let palette: ThemePalette
     let now: Date
+    /// This worktree's size relative to the largest one, drawn as the row ring.
+    let sizeFraction: Double
     let isBusy: Bool
     let isDisabled: Bool
     let onClean: () -> Void
@@ -14,44 +16,54 @@ struct WorktreeRowView: View {
     @State private var isHovered = false
 
     var body: some View {
-        let dotStyle = palette.pillStyle(for: item.safety)
+        let accent = palette.accent(for: item.safety)
 
         HStack(spacing: 10) {
-            Circle()
-                .fill(dotStyle.text)
-                .frame(width: 7, height: 7)
-                .help(item.safety.detailedLabel)
+            ProgressRing(
+                fraction: max(0.14, sizeFraction),
+                color: accent,
+                track: palette.ringTrack,
+                size: 20,
+                lineWidth: 3.5
+            )
+            .help(item.safety.detailedLabel)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.displayName)
-                    .font(.system(size: 12.5, weight: .medium, design: .monospaced))
-                    .foregroundStyle(palette.primaryText)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                HStack(spacing: 0) {
+                    Text("\(item.repoName)/")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(palette.tertiaryText)
+                        .lineLimit(1)
+                    Text(item.displayName)
+                        .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(palette.primaryText)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
 
                 Text(item.reasonLine(now: now))
                     .font(.system(size: 11))
-                    .foregroundStyle(palette.secondaryText)
+                    .foregroundStyle(palette.tertiaryText)
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
 
-            Spacer(minLength: 8)
+            Spacer(minLength: 6)
 
             Text(ByteFormatter.format(item.sizeBytes))
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(palette.secondaryText)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(palette.primaryText)
                 .monospacedDigit()
                 .lineLimit(1)
 
             actionControl
-                .frame(width: 64, alignment: .trailing)
+                .frame(width: 72, alignment: .trailing)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(isHovered ? palette.rowHoverBackground : .clear)
         )
         .onHover { hovering in
@@ -80,7 +92,7 @@ struct WorktreeRowView: View {
             switch item.safety {
             case .safe:
                 ActionPillButton(
-                    title: "Clean",
+                    title: "Prune",
                     safety: .safe,
                     palette: palette,
                     isDisabled: isDisabled,
@@ -182,19 +194,17 @@ private struct ActionPillButton: View {
 
         Button(action: action) {
             Text(title)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 11.5, weight: .bold))
                 .foregroundStyle(style.text)
                 .lineLimit(1)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 3.5)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
                 .background(
-                    Capsule(style: .continuous)
+                    Capsule()
                         .fill(style.background.opacity(isHovered ? 1.35 : 1.0))
+                        .overlay(Capsule().strokeBorder(style.border, lineWidth: 1))
                 )
-                .overlay(
-                    Capsule(style: .continuous)
-                        .strokeBorder(style.border, lineWidth: 0.75)
-                )
+                .compositingGroup()
         }
         .buttonStyle(.plain)
         .disabled(isDisabled)

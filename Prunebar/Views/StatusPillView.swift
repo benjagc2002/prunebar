@@ -39,11 +39,11 @@ struct StatusPillView: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
         .background(
-            Capsule(style: .continuous)
+            Capsule()
                 .fill(style.background)
         )
         .overlay(
-            Capsule(style: .continuous)
+            Capsule()
                 .strokeBorder(style.border, lineWidth: 0.75)
         )
         .help(tooltip)

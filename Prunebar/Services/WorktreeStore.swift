@@ -53,6 +53,9 @@ final class WorktreeStore {
     var errorMessage: String?
     var pendingConfirmation: PendingConfirmation?
 
+    /// Called after a successful prune with what was freed (drives the "freed" island).
+    @ObservationIgnored var onFreed: (@MainActor (FreedSummary) -> Void)?
+
     init(
         defaults: UserDefaults = .standard,
         isDemoMode: Bool? = nil,
@@ -76,7 +79,7 @@ final class WorktreeStore {
         }
 
         if demo {
-            self.settings = ScanSettings(roots: ["~/Developer"], depth: ScanSettings.defaultDepth)
+            self.settings = ScanSettings(roots: ["~/code"], depth: ScanSettings.defaultDepth)
             self.repos = DemoData.sampleRepos()
             self.freeDiskBytes = DemoData.freeDiskBytes
             self.lastScanned = Date()
@@ -102,12 +105,15 @@ final class WorktreeStore {
         safeWorktrees.reduce(0) { $0 + $1.sizeBytes }
     }
 
-    var menuBarSummary: (symbolName: String, title: String?) {
+    var breakdown: DiskBreakdown {
+        DiskBreakdown(items: allWorktrees)
+    }
+
+    /// `safeFraction` is the share of worktree disk usage that is safe to free; nil (plain glyph) when nothing is.
+    var menuBarSummary: (safeFraction: Double?, title: String?) {
         let bytes = reclaimableBytes
-        return (
-            symbolName: "arrow.triangle.branch",
-            title: bytes > 0 ? ByteFormatter.format(bytes) : nil
-        )
+        guard bytes > 0 else { return (nil, nil) }
+        return (breakdown.safeFraction, ByteFormatter.format(bytes))
     }
 
     func rescanIfStale() {
@@ -219,16 +225,18 @@ final class WorktreeStore {
             activeWorktreeID = item.id
             if isDemoMode {
                 removeDemoWorktrees(ids: [item.id])
-                statusBanner = "Removed \(item.displayName) (\(ByteFormatter.format(item.sizeBytes)) freed)"
+                statusBanner = "Pruned \(item.displayName) (\(ByteFormatter.format(item.sizeBytes)) freed)"
+                onFreed?(FreedSummary(bytes: item.sizeBytes, worktreeCount: 1))
                 return
             }
             do {
                 let outcome = try await cleaner.removeWorktree(item)
                 if outcome.usedForceForRegenerableIgnored {
-                    statusBanner = "Removed \(item.displayName) (\(ByteFormatter.format(outcome.freedBytes)) freed; --force used for regenerable caches)"
+                    statusBanner = "Pruned \(item.displayName) (\(ByteFormatter.format(outcome.freedBytes)) freed; --force used for regenerable caches)"
                 } else {
-                    statusBanner = "Removed \(item.displayName) (\(ByteFormatter.format(outcome.freedBytes)) freed)"
+                    statusBanner = "Pruned \(item.displayName) (\(ByteFormatter.format(outcome.freedBytes)) freed)"
                 }
+                onFreed?(FreedSummary(bytes: outcome.freedBytes, worktreeCount: 1))
                 await refresh(forceSizeRefresh: false)
             } catch {
                 errorMessage = error.localizedDescription
@@ -238,7 +246,8 @@ final class WorktreeStore {
             if isDemoMode {
                 let total = items.reduce(Int64(0)) { $0 + $1.sizeBytes }
                 removeDemoWorktrees(ids: Set(items.map(\.id)))
-                statusBanner = "Cleaned \(items.count) safe worktrees (\(ByteFormatter.format(total)) freed)"
+                statusBanner = "Pruned \(items.count) safe worktrees (\(ByteFormatter.format(total)) freed)"
+                onFreed?(FreedSummary(bytes: total, worktreeCount: items.count))
                 return
             }
             let (outcomes, failures) = await cleaner.removeSafeWorktrees(items)
@@ -248,7 +257,8 @@ final class WorktreeStore {
             if !outcomes.isEmpty {
                 let noun = outcomes.count == 1 ? "worktree" : "worktrees"
                 let forceNote = forcedCount > 0 ? "; --force used for regenerable caches" : ""
-                statusBanner = "Cleaned \(outcomes.count) \(noun) (\(ByteFormatter.format(freed)) freed\(forceNote))"
+                statusBanner = "Pruned \(outcomes.count) \(noun) (\(ByteFormatter.format(freed)) freed\(forceNote))"
+                onFreed?(FreedSummary(bytes: freed, worktreeCount: outcomes.count))
             }
             if let firstFailure = failures.first {
                 if failures.count == 1 {

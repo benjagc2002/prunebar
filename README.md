@@ -16,13 +16,17 @@ Deleting directories by hand is risky: you might wipe uncommitted edits, unpushe
 | :---: | :---: | :---: |
 | ![Prunebar Light](docs/popover-light.png) | ![Prunebar Dark](docs/popover-dark.png) | ![Prunebar Glass](docs/popover-glass.png) |
 
+After a successful prune, a black island drops from the top edge of the screen, shows how much space was freed, and hides itself after 4 seconds. It never takes focus from the app you are working in.
+
+![Freed island](docs/freed-island.png)
+
 To preview the UI locally with sample data (zero filesystem scanning or git commands):
 
 ```bash
 open -a /path/to/Prunebar.app --args -demo YES
 ```
 
-To export popover screenshots for every appearance mode:
+To export the popover (Dark, Light, Glass), the freed island and the menu bar icon as PNGs:
 
 ```bash
 /path/to/Prunebar.app/Contents/MacOS/Prunebar -demo YES -snapshot ./snapshots
@@ -40,17 +44,19 @@ Prunebar **never deletes git branches** and re-verifies live git status right be
 
 | Class | Color | Conditions | Action |
 | :--- | :--- | :--- | :--- |
-| **Safe** | Green | Clean working tree (`git status --porcelain` empty), unlocked, branch merged into the repo's default branch (`origin/HEAD` → `origin/main` → `origin/master` fallback) **or** tip pushed/reachable on a remote, and no non-regenerable ignored files. | **Clean** (`git worktree remove` + `git worktree prune`) or bulk **Clean N safe** after confirmation. `--force` is never used unless the only leftovers are regenerable caches (`build/`, `.dart_tool/`, `Pods/`, `node_modules/`, `DerivedData/`, `target/`, `.next/`, `dist/`, `__pycache__/`, `.DS_Store`, `*.xcuserstate`). |
-| **Review** | Blue | Would otherwise be Safe, but contains ignored files outside the regenerable cache list (for example `.env`, local secrets, or custom config). | **Reveal** in Finder so you can inspect or copy files before removing manually. Excluded from bulk clean. |
-| **Unpushed** | Yellow | Clean and unlocked, but has local commits not on any remote (or a detached `HEAD` not reachable from a remote branch). | **Push** (`git push -u origin <branch>`) after confirmation (for named branches). |
-| **Dirty / Locked** | Red | Uncommitted or untracked changes, or locked via `git worktree lock`. | Protected — no remove action. Displays dirty file count and lock reason. |
+| **Safe** | Green (`#2BE37A`) | Clean working tree (`git status --porcelain` empty), unlocked, branch merged into the repo's default branch (`origin/HEAD` → `origin/main` → `origin/master` fallback) **or** tip pushed/reachable on a remote, and no non-regenerable ignored files. | **Prune** (`git worktree remove` + `git worktree prune`) or bulk **Prune N safe** after confirmation. `--force` is never used unless the only leftovers are regenerable caches (`build/`, `.dart_tool/`, `Pods/`, `node_modules/`, `DerivedData/`, `target/`, `.next/`, `dist/`, `__pycache__/`, `.DS_Store`, `*.xcuserstate`). |
+| **Review** | Yellow (`#FFD60A`) | Would otherwise be Safe, but contains ignored files outside the regenerable cache list (for example `.env`, local secrets, or custom config). | **Reveal** in Finder so you can inspect or copy files before removing manually. Excluded from bulk clean. |
+| **Unpushed** | Blue (`#5AC8FA`) | Clean and unlocked, but has local commits not on any remote (or a detached `HEAD` not reachable from a remote branch). | **Push** (`git push -u origin <branch>`) after confirmation (for named branches). |
+| **Dirty / Locked** | Gray | Uncommitted or untracked changes, or locked via `git worktree lock`. | Protected — no remove action. Displays dirty file count and lock reason. |
 
 ## Features
 
-- **Menu bar summary** — displays `arrow.triangle.branch` and total reclaimable disk space (for example `3.3 GB`), staying quiet when nothing safe is waiting to be cleaned.
-- **Grouped by repository** — sorted by disk usage descending, with per-worktree status dots, monospace names, one-line summaries (`merged · pushed · idle 54 d`), allocated disk sizes, and volume free space.
+- **Ring hero** — a segmented donut of worktree disk usage by safety class (safe green, review yellow, unpushed blue, dirty/locked gray) with the total in the center, a big "3.3 GB safe to free" headline, one green **Prune N safe** button, and a legend with the size of each class.
+- **Grouped by class** — safe worktrees first, largest first inside each group, each row with a small ring in its class color, `repo/branch`, a one-line summary (`merged · pushed · idle 54 d`) and its allocated size.
+- **Menu bar ring** — a tiny ring showing the fraction of worktree disk usage that is safe to free, next to the reclaimable size; a plain branch glyph when nothing is waiting.
+- **Freed island** — a non-activating panel that drops from the top edge after a prune and hides itself.
 - **Automatic discovery** — scans configurable root folders (defaults to existing `~/Developer`, `~/Projects`, and `~/code`, depth 3) for main `.git` repositories, then calls `git worktree list --porcelain` so worktrees anywhere on disk are found.
-- **Four appearance modes** — Automatic (follows macOS light/dark), Light (`#F6F6F7`), Dark (`#1F1F22`), and Glass (translucent behind-window material that falls back to Dark when *Reduce transparency* is enabled).
+- **Four appearance modes** — Automatic (follows macOS light/dark), Light (`#F6F6F7`), Dark (pure black `#000`), and Glass (translucent behind-window material that falls back to Dark when *Reduce transparency* is enabled).
 - **Lightweight refresh** — rescans automatically every 30 minutes, on popover open (throttled), or manually.
 
 ## Install (Build from Source)

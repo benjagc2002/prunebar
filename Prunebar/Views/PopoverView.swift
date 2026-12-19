@@ -44,7 +44,7 @@ struct PopoverView: View {
 
                 footerView(palette: currentPalette)
             }
-            .frame(width: 416)
+            .frame(width: 400)
             .background(PanelBackgroundView(palette: currentPalette))
             .environment(\.colorScheme, currentPalette.preferredColorScheme)
         }
@@ -57,64 +57,32 @@ struct PopoverView: View {
     private func headerView(palette: ThemePalette) -> some View {
         HStack(spacing: 8) {
             Text("Prunebar")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(palette.primaryText)
 
             if store.isDemoMode {
                 Text("DEMO")
-                    .font(.system(size: 9.5, weight: .bold))
-                    .tracking(0.5)
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(0.6)
                     .foregroundStyle(palette.secondaryText)
-                    .padding(.horizontal, 5.5)
-                    .padding(.vertical, 2)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2.5)
                     .background(
                         Capsule(style: .continuous)
-                            .fill(palette.bannerBackground)
+                            .fill(palette.cardBackground)
                     )
             }
 
             Spacer()
 
-            let safeCount = store.safeWorktrees.count
-            if safeCount > 0 && store.pendingConfirmation == nil {
-                let safeStyle = palette.pillStyle(for: .safe)
-                Button {
-                    store.requestCleanAllSafe()
-                } label: {
-                    HStack(spacing: 5) {
-                        Text("Clean \(safeCount) safe")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text("·")
-                            .opacity(0.65)
-                        Text(ByteFormatter.format(store.reclaimableBytes))
-                            .font(.system(size: 11, weight: .semibold))
-                            .monospacedDigit()
-                    }
-                    .foregroundStyle(safeStyle.text)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 3.5)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(safeStyle.background)
-                    )
-                    .overlay(
-                        Capsule(style: .continuous)
-                            .strokeBorder(safeStyle.border, lineWidth: 0.75)
-                    )
-                }
-                .buttonStyle(.plain)
-                .disabled(store.isScanning || store.isPerformingAction)
-                .help("Remove all \(safeCount) safe worktrees (\(ByteFormatter.format(store.reclaimableBytes))) after confirmation")
-            } else if !store.allWorktrees.isEmpty {
-                let count = store.allWorktrees.count
-                Text("\(count) \(count == 1 ? "worktree" : "worktrees")")
-                    .font(.system(size: 11))
+            if !store.repos.isEmpty {
+                Text("\(store.repos.count) \(store.repos.count == 1 ? "repo" : "repos")")
+                    .font(.system(size: 12.5))
                     .foregroundStyle(palette.tertiaryText)
-                    .monospacedDigit()
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 
     @ViewBuilder
@@ -132,12 +100,13 @@ struct PopoverView: View {
         } else if store.repos.isEmpty {
             emptyStateView(palette: palette)
         } else {
+            let breakdown = store.breakdown
             VStack(spacing: 0) {
                 if let error = store.errorMessage {
                     bannerView(
                         message: error,
                         icon: "exclamationmark.triangle.fill",
-                        tint: palette.pillStyle(for: .dirtyLocked).text,
+                        tint: palette.accent(for: .unpushed),
                         palette: palette
                     ) {
                         store.errorMessage = nil
@@ -146,32 +115,36 @@ struct PopoverView: View {
                     bannerView(
                         message: status,
                         icon: "checkmark.circle.fill",
-                        tint: palette.pillStyle(for: .safe).text,
+                        tint: palette.accent(for: .safe),
                         palette: palette
                     ) {
                         store.statusBanner = nil
                     }
                 }
 
-                let totalRows = store.allWorktrees.count
+                heroView(breakdown: breakdown, palette: palette)
+
+                Rectangle()
+                    .fill(palette.divider)
+                    .frame(height: 1)
+
+                let groups = DiskBreakdown.grouped(store.allWorktrees)
+                let largest = store.allWorktrees.map(\.sizeBytes).max() ?? 1
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 2) {
-                        ForEach(Array(store.repos.enumerated()), id: \.element.id) { index, group in
-                            if index > 0 {
-                                Rectangle()
-                                    .fill(palette.divider)
-                                    .frame(height: 1)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 4)
-                            }
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(groups, id: \.safety) { group in
+                            groupHeaderView(
+                                safety: group.safety,
+                                items: group.items,
+                                palette: palette
+                            )
 
-                            repoHeaderView(group: group, palette: palette)
-
-                            ForEach(group.worktrees) { item in
+                            ForEach(group.items) { item in
                                 WorktreeRowView(
                                     item: item,
                                     palette: palette,
                                     now: now,
+                                    sizeFraction: Double(item.sizeBytes) / Double(max(1, largest)),
                                     isBusy: store.activeWorktreeID == item.id,
                                     isDisabled: store.isPerformingAction || store.isScanning,
                                     onClean: { store.requestClean(item) },
@@ -182,37 +155,155 @@ struct PopoverView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 16)
                 }
-                .frame(maxHeight: 380)
-                .fixedSize(horizontal: false, vertical: totalRows <= 6)
+                .frame(maxHeight: 290)
+                // Soft fade at the bottom edge hints that the list scrolls.
+                .mask(
+                    VStack(spacing: 0) {
+                        Rectangle()
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 16)
+                    }
+                )
+                .fixedSize(horizontal: false, vertical: store.allWorktrees.count <= 4)
             }
         }
     }
 
-    @ViewBuilder
-    private func repoHeaderView(group: RepoGroup, palette: ThemePalette) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: "folder")
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(palette.tertiaryText)
+    // MARK: Hero
 
-            Text(group.repoName)
-                .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(palette.secondaryText)
+    @ViewBuilder
+    private func heroView(breakdown: DiskBreakdown, palette: ThemePalette) -> some View {
+        VStack(spacing: 14) {
+            ZStack {
+                SegmentedRing(segments: breakdown.segments, palette: palette)
+
+                VStack(spacing: 0) {
+                    HStack(alignment: .firstTextBaseline, spacing: 3) {
+                        Text(breakdown.centerParts.value)
+                            .font(.system(size: 50, weight: .bold))
+                            .tracking(-1.5)
+                            .foregroundStyle(palette.primaryText)
+                        Text(breakdown.centerParts.unit)
+                            .font(.system(size: 19, weight: .semibold))
+                            .foregroundStyle(palette.secondaryText)
+                    }
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+
+                    Text(breakdown.worktreeCountLabel)
+                        .font(.system(size: 13))
+                        .foregroundStyle(palette.tertiaryText)
+                }
+                .frame(width: 118)
+            }
+
+            headlineView(breakdown: breakdown, palette: palette)
+
+            if let title = breakdown.pruneButtonTitle {
+                Button {
+                    store.requestCleanAllSafe()
+                } label: {
+                    Text(title)
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(Color.black)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(palette.neonGreen)
+                                .shadow(color: palette.isLight ? .clear : palette.neonGreen.opacity(0.30), radius: 10, y: 2)
+                        )
+                }
+                .buttonStyle(.plain)
+                .disabled(store.isScanning || store.isPerformingAction)
+                .opacity(store.isScanning || store.isPerformingAction ? 0.5 : 1)
+                .help("Remove all \(breakdown.safeCount) safe worktrees (\(ByteFormatter.format(breakdown.safeBytes))) after confirmation")
+            }
+
+            HStack(spacing: 6) {
+                ForEach(DiskBreakdown.displayOrder, id: \.self) { safety in
+                    legendChip(safety: safety, breakdown: breakdown, palette: palette)
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 16)
+        .padding(.bottom, 14)
+    }
+
+    @ViewBuilder
+    private func headlineView(breakdown: DiskBreakdown, palette: ThemePalette) -> some View {
+        Group {
+            if let value = breakdown.headlineValue {
+                Text(value).foregroundStyle(palette.accent(for: .safe))
+                    + Text(" " + breakdown.headlineSuffix).foregroundStyle(palette.primaryText)
+            } else {
+                Text(breakdown.headlineSuffix).foregroundStyle(palette.secondaryText)
+            }
+        }
+        .font(.system(size: 25, weight: .bold))
+        .tracking(-0.5)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .accessibilityLabel(breakdown.headline)
+    }
+
+    @ViewBuilder
+    private func legendChip(safety: SafetyClass, breakdown: DiskBreakdown, palette: ThemePalette) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 4.5) {
+                Circle()
+                    .fill(palette.accent(for: safety))
+                    .frame(width: 7, height: 7)
+                Text(safety.shortLabel)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(palette.secondaryText)
+                    .lineLimit(1)
+            }
+            Text(ByteFormatter.format(breakdown.bytes(for: safety)))
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(palette.primaryText)
+                .monospacedDigit()
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(palette.cardBackground)
+        )
+        .help(safety.detailedLabel)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func groupHeaderView(safety: SafetyClass, items: [WorktreeItem], palette: ThemePalette) -> some View {
+        let total = items.reduce(Int64(0)) { $0 + $1.sizeBytes }
+        HStack(spacing: 6) {
+            Text(safety.label)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(palette.accent(for: safety))
+
+            Text("\(items.count)")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(palette.tertiaryText)
 
             Spacer()
 
-            Text(ByteFormatter.format(group.totalSizeBytes))
-                .font(.system(size: 11))
+            Text(ByteFormatter.format(total))
+                .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(palette.tertiaryText)
                 .monospacedDigit()
         }
         .padding(.horizontal, 10)
-        .padding(.top, 4)
-        .padding(.bottom, 2)
+        .padding(.top, 10)
+        .padding(.bottom, 3)
     }
 
     @ViewBuilder
@@ -220,7 +311,7 @@ struct PopoverView: View {
         VStack(alignment: .leading, spacing: 10) {
             switch confirmation {
             case .removeSingle(let item):
-                Text("Remove worktree?")
+                Text("Prune worktree?")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(palette.primaryText)
 
@@ -256,7 +347,7 @@ struct PopoverView: View {
                 }
 
                 confirmationButtons(
-                    confirmTitle: "Remove (\(ByteFormatter.format(item.sizeBytes)))",
+                    confirmTitle: "Prune (\(ByteFormatter.format(item.sizeBytes)))",
                     safety: .safe,
                     palette: palette
                 )
@@ -266,7 +357,7 @@ struct PopoverView: View {
                 let hasCaches = items.contains { $0.hasRegenerableIgnoredFiles }
 
                 HStack {
-                    Text("Clean \(items.count) safe \(items.count == 1 ? "worktree" : "worktrees")?")
+                    Text("Prune \(items.count) safe \(items.count == 1 ? "worktree" : "worktrees")?")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(palette.primaryText)
                     Spacer()
@@ -320,7 +411,7 @@ struct PopoverView: View {
                 }
 
                 confirmationButtons(
-                    confirmTitle: "Clean \(items.count) Safe (\(ByteFormatter.format(totalBytes)))",
+                    confirmTitle: "Prune \(items.count) safe (\(ByteFormatter.format(totalBytes)))",
                     safety: .safe,
                     palette: palette
                 )
@@ -364,38 +455,38 @@ struct PopoverView: View {
         safety: SafetyClass,
         palette: ThemePalette
     ) -> some View {
-        let style = palette.pillStyle(for: safety)
+        let accent = safety == .safe ? palette.neonGreen : palette.accent(for: safety)
         HStack(spacing: 8) {
-            Spacer()
-
-            Button("Cancel") {
+            Button {
                 store.cancelConfirmation()
+            } label: {
+                Text("Cancel")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(palette.primaryText)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 36)
+                    .background(Capsule(style: .continuous).fill(palette.cardBackground))
+                    .overlay(Capsule(style: .continuous).strokeBorder(palette.divider, lineWidth: 1))
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(.plain)
             .keyboardShortcut(.cancelAction)
 
             Button {
                 Task { await store.executeConfirmedAction() }
             } label: {
                 Text(confirmTitle)
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(style.text)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4.5)
-                    .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(style.background)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(style.border, lineWidth: 0.75)
-                    )
+                    .font(.system(size: 12.5, weight: .bold))
+                    .foregroundStyle(Color.black)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 36)
+                    .background(Capsule(style: .continuous).fill(accent))
             }
             .buttonStyle(.plain)
             .keyboardShortcut(.defaultAction)
         }
-        .padding(.top, 2)
+        .padding(.top, 4)
     }
 
     @ViewBuilder
@@ -470,59 +561,53 @@ struct PopoverView: View {
 
     @ViewBuilder
     private func footerView(palette: ThemePalette) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text("Branches are kept · nothing is deleted from git")
-                .font(.system(size: 10.5))
-                .foregroundStyle(palette.tertiaryText)
-
-            HStack(spacing: 6) {
-                if store.isScanning {
-                    ProgressView()
-                        .controlSize(.mini)
-                    Text("Scanning…")
-                        .font(.system(size: 11))
-                        .foregroundStyle(palette.tertiaryText)
-                } else if let free = store.freeDiskBytes {
-                    HStack(spacing: 4) {
-                        Image(systemName: "internaldrive")
-                            .font(.system(size: 10))
-                        Text("\(ByteFormatter.format(free)) free")
-                            .monospacedDigit()
-                    }
-                    .font(.system(size: 11))
+        HStack(spacing: 6) {
+            if store.isScanning {
+                ProgressView()
+                    .controlSize(.mini)
+                Text("Scanning…")
+                    .font(.system(size: 12))
                     .foregroundStyle(palette.tertiaryText)
-                }
+            } else if let free = store.freeDiskBytes {
+                Text("\(ByteFormatter.format(free)) free")
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.tertiaryText)
+                    .monospacedDigit()
+            }
 
-                Spacer()
+            Text("· branches are kept")
+                .font(.system(size: 12))
+                .foregroundStyle(palette.tertiaryText.opacity(0.8))
 
-                FooterIconButton(
-                    systemName: "arrow.clockwise",
-                    tooltip: "Rescan now",
-                    palette: palette,
-                    isDisabled: store.isScanning || store.isPerformingAction
-                ) {
-                    Task { await store.refresh(forceSizeRefresh: true) }
-                }
+            Spacer()
 
-                FooterIconButton(
-                    systemName: "gearshape",
-                    tooltip: "Settings",
-                    palette: palette
-                ) {
-                    openSettingsWindow()
-                }
+            FooterIconButton(
+                systemName: "arrow.clockwise",
+                tooltip: "Rescan now",
+                palette: palette,
+                isDisabled: store.isScanning || store.isPerformingAction
+            ) {
+                Task { await store.refresh(forceSizeRefresh: true) }
+            }
 
-                FooterIconButton(
-                    systemName: "power",
-                    tooltip: "Quit Prunebar",
-                    palette: palette
-                ) {
-                    NSApplication.shared.terminate(nil)
-                }
+            FooterIconButton(
+                systemName: "gearshape",
+                tooltip: "Settings",
+                palette: palette
+            ) {
+                openSettingsWindow()
+            }
+
+            FooterIconButton(
+                systemName: "power",
+                tooltip: "Quit Prunebar",
+                palette: palette
+            ) {
+                NSApplication.shared.terminate(nil)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
     }
 
     private func openSettingsWindow() {

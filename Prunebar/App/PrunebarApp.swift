@@ -9,10 +9,22 @@ enum PrunebarLauncher {
 }
 
 struct PrunebarApp: App {
-    @State private var store = WorktreeStore()
+    @State private var store: WorktreeStore
 
     init() {
         SnapshotExporter.runIfRequested()
+        let store = WorktreeStore()
+        store.onFreed = { FreedIslandController.shared.show($0) }
+        _store = State(initialValue: store)
+
+        // `-islandDemo YES` drops the freed island once, a second after launch (visual check; no pruning involved).
+        if UserDefaults.standard.bool(forKey: "islandDemo") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                MainActor.assumeIsolated {
+                    FreedIslandController.shared.show(FreedSummary(bytes: 3_287_000_000, worktreeCount: 3))
+                }
+            }
+        }
     }
 
     var body: some Scene {
@@ -21,7 +33,12 @@ struct PrunebarApp: App {
         } label: {
             let summary = store.menuBarSummary
             HStack(spacing: 4) {
-                Image(systemName: summary.symbolName)
+                if let fraction = summary.safeFraction {
+                    Image(nsImage: MenuBarIcon.image(safeFraction: fraction))
+                        .renderingMode(.original)
+                } else {
+                    Image(systemName: "arrow.triangle.branch")
+                }
                 if let title = summary.title {
                     Text(title)
                         .monospacedDigit()

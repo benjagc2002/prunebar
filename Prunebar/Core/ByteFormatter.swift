@@ -8,34 +8,38 @@ enum ByteFormatter {
 
     /// Formats a byte count using decimal (SI / macOS Finder) units, e.g. `587 MB`, `1.6 GB`, `11.8 GB`.
     static func format(_ bytes: Int64) -> String {
+        let (value, unit) = parts(bytes)
+        return "\(value) \(unit)"
+    }
+
+    /// The same formatting split into number and unit, e.g. `("1.6", "GB")`, so a view can set them in different sizes.
+    static func parts(_ bytes: Int64) -> (value: String, unit: String) {
         let clamped = max(0, bytes)
         let value = Double(clamped)
 
         if value < kb {
-            return "\(clamped) B"
+            return ("\(clamped)", "B")
         } else if value < mb {
             let scaled = value / kb
             if scaled < 10 {
-                return formatDecimal(scaled, unit: "KB")
+                return (formatDecimal(scaled), "KB")
             }
-            return "\(Int(scaled.rounded())) KB"
+            return ("\(Int(scaled.rounded()))", "KB")
         } else if value < gb {
             let scaled = value / mb
             if scaled < 10 {
-                return formatDecimal(scaled, unit: "MB")
+                return (formatDecimal(scaled), "MB")
             }
-            return "\(Int(scaled.rounded())) MB"
+            return ("\(Int(scaled.rounded()))", "MB")
         } else if value < tb {
-            let scaled = value / gb
-            return formatDecimal(scaled, unit: "GB")
+            return (formatDecimal(value / gb), "GB")
         } else {
-            let scaled = value / tb
-            return formatDecimal(scaled, unit: "TB")
+            return (formatDecimal(value / tb), "TB")
         }
     }
 
-    private static func formatDecimal(_ value: Double, unit: String) -> String {
+    private static func formatDecimal(_ value: Double) -> String {
         let rounded = (value * 10).rounded() / 10
-        return String(format: "%.1f %@", locale: Locale(identifier: "en_US_POSIX"), rounded, unit)
+        return String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), rounded)
     }
 }

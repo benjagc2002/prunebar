@@ -1,147 +1,77 @@
 import Foundation
 
+/// Fake repos with fake paths, used by `-demo YES` and by the snapshot exporter. Nothing here touches the disk.
 enum DemoData {
     static let freeDiskBytes: Int64 = 142_400_000_000
 
+    private static let day: TimeInterval = 86_400
+
+    private static func item(
+        repo: String,
+        name: String,
+        safety: SafetyClass,
+        size: Int64,
+        idleDays: Double,
+        now: Date,
+        branch: String? = nil,
+        locked: String? = nil,
+        dirty: Int = 0,
+        unpushed: Int = 0,
+        regenerable: [String] = [],
+        valuable: [String] = []
+    ) -> WorktreeItem {
+        let repoPath = "~/code/\(repo)"
+        let path = "\(repoPath)/.claude/worktrees/\(name.replacingOccurrences(of: "/", with: "-"))"
+        return WorktreeItem(
+            id: path,
+            path: path,
+            displayName: name,
+            repoPath: repoPath,
+            repoName: repo,
+            branch: branch ?? name,
+            headCommit: String(UUID().uuidString.prefix(10)).lowercased(),
+            isDetached: false,
+            isLocked: locked != nil,
+            lockReason: locked,
+            isPrunable: false,
+            prunableReason: nil,
+            dirtyCount: dirty,
+            isMergedIntoDefault: safety == .safe || safety == .review,
+            isPushedToRemote: safety == .safe || safety == .review,
+            unpushedCommitCount: unpushed,
+            regenerableIgnoredPaths: regenerable,
+            valuableIgnoredPaths: valuable,
+            sizeBytes: size,
+            lastModified: now.addingTimeInterval(-idleDays * day),
+            safety: safety
+        )
+    }
+
     static func sampleRepos(now: Date = Date()) -> [RepoGroup] {
-        let day: TimeInterval = 86_400
-
-        let myAppWorktrees: [WorktreeItem] = [
-            WorktreeItem(
-                id: "~/Developer/my-app/.claude/worktrees/agent-7f3c21",
-                path: "~/Developer/my-app/.claude/worktrees/agent-7f3c21",
-                displayName: "agent-7f3c21",
-                repoPath: "~/Developer/my-app",
-                repoName: "my-app",
-                branch: "agent-7f3c21",
-                headCommit: "7f3c21a9b0",
-                isDetached: false,
-                isLocked: false,
-                lockReason: nil,
-                isPrunable: false,
-                prunableReason: nil,
-                dirtyCount: 0,
-                isMergedIntoDefault: true,
-                isPushedToRemote: true,
-                unpushedCommitCount: 0,
-                regenerableIgnoredPaths: ["node_modules/", ".next/"],
-                valuableIgnoredPaths: [],
-                sizeBytes: 1_600_000_000,
-                lastModified: now.addingTimeInterval(-19 * day),
-                safety: .safe
-            ),
-            WorktreeItem(
-                id: "~/Developer/my-app/.claude/worktrees/wt-onboarding-v2",
-                path: "~/Developer/my-app/.claude/worktrees/wt-onboarding-v2",
-                displayName: "wt-onboarding-v2",
-                repoPath: "~/Developer/my-app",
-                repoName: "my-app",
-                branch: "wt-onboarding-v2",
-                headCommit: "a41d8c2e11",
-                isDetached: false,
-                isLocked: false,
-                lockReason: nil,
-                isPrunable: false,
-                prunableReason: nil,
-                dirtyCount: 0,
-                isMergedIntoDefault: true,
-                isPushedToRemote: true,
-                unpushedCommitCount: 0,
-                regenerableIgnoredPaths: ["build/"],
-                valuableIgnoredPaths: [],
-                sizeBytes: 587_000_000,
-                lastModified: now.addingTimeInterval(-54 * day),
-                safety: .safe
-            ),
-            WorktreeItem(
-                id: "~/Developer/my-app/.claude/worktrees/wt-redesign",
-                path: "~/Developer/my-app/.claude/worktrees/wt-redesign",
-                displayName: "wt-redesign",
-                repoPath: "~/Developer/my-app",
-                repoName: "my-app",
-                branch: "wt-redesign",
-                headCommit: "e91c50b33f",
-                isDetached: false,
-                isLocked: true,
-                lockReason: "active agent session",
-                isPrunable: false,
-                prunableReason: nil,
-                dirtyCount: 6,
-                isMergedIntoDefault: false,
-                isPushedToRemote: false,
-                unpushedCommitCount: 2,
-                regenerableIgnoredPaths: [],
-                valuableIgnoredPaths: [],
-                sizeBytes: 428_000_000,
-                lastModified: now.addingTimeInterval(-1 * day),
-                safety: .dirtyLocked
-            ),
-            WorktreeItem(
-                id: "~/Developer/my-app/.claude/worktrees/wt-paywall-fix",
-                path: "~/Developer/my-app/.claude/worktrees/wt-paywall-fix",
-                displayName: "wt-paywall-fix",
-                repoPath: "~/Developer/my-app",
-                repoName: "my-app",
-                branch: "wt-paywall-fix",
-                headCommit: "c8824f1a09",
-                isDetached: false,
-                isLocked: false,
-                lockReason: nil,
-                isPrunable: false,
-                prunableReason: nil,
-                dirtyCount: 0,
-                isMergedIntoDefault: false,
-                isPushedToRemote: false,
-                unpushedCommitCount: 3,
-                regenerableIgnoredPaths: [],
-                valuableIgnoredPaths: [],
-                sizeBytes: 312_000_000,
-                lastModified: now.addingTimeInterval(-4 * day),
-                safety: .unpushed
-            ),
+        let lumen: [WorktreeItem] = [
+            item(repo: "lumen", name: "agent-7f3c21", safety: .safe, size: 1_600_000_000, idleDays: 19, now: now,
+                 regenerable: ["node_modules/", ".next/"]),
+            item(repo: "lumen", name: "wt-onboarding-v2", safety: .safe, size: 587_000_000, idleDays: 54, now: now,
+                 regenerable: ["build/"]),
+            item(repo: "lumen", name: "wt-env-migration", safety: .review, size: 740_000_000, idleDays: 12, now: now,
+                 valuable: [".env.local", "config/secrets.json"]),
+            item(repo: "lumen", name: "wt-paywall-fix", safety: .unpushed, size: 312_000_000, idleDays: 4, now: now,
+                 unpushed: 3),
+            item(repo: "lumen", name: "wt-redesign", safety: .dirtyLocked, size: 428_000_000, idleDays: 1, now: now,
+                 locked: "active agent session", dirty: 6, unpushed: 2),
         ]
-
-        let tierdropWorktrees: [WorktreeItem] = [
-            WorktreeItem(
-                id: "~/Developer/tierdrop/.claude/worktrees/feat-x86-release",
-                path: "~/Developer/tierdrop/.claude/worktrees/feat-x86-release",
-                displayName: "feat/x86-release",
-                repoPath: "~/Developer/tierdrop",
-                repoName: "tierdrop",
-                branch: "feat/x86-release",
-                headCommit: "9b120e7d44",
-                isDetached: false,
-                isLocked: false,
-                lockReason: nil,
-                isPrunable: false,
-                prunableReason: nil,
-                dirtyCount: 0,
-                isMergedIntoDefault: true,
-                isPushedToRemote: true,
-                unpushedCommitCount: 0,
-                regenerableIgnoredPaths: ["target/"],
-                valuableIgnoredPaths: [],
-                sizeBytes: 1_100_000_000,
-                lastModified: now.addingTimeInterval(-31 * day),
-                safety: .safe
-            ),
+        let fjord: [WorktreeItem] = [
+            item(repo: "fjord", name: "feat/x86-release", safety: .safe, size: 1_100_000_000, idleDays: 31, now: now,
+                 regenerable: ["target/"]),
+            item(repo: "fjord", name: "spike/ring-buffer", safety: .unpushed, size: 890_000_000, idleDays: 7, now: now,
+                 unpushed: 5),
         ]
 
         return [
-            RepoGroup(
-                id: "~/Developer/my-app",
-                repoPath: "~/Developer/my-app",
-                repoName: "my-app",
-                defaultBranch: "refs/remotes/origin/main",
-                worktrees: myAppWorktrees
-            ),
-            RepoGroup(
-                id: "~/Developer/tierdrop",
-                repoPath: "~/Developer/tierdrop",
-                repoName: "tierdrop",
-                defaultBranch: "refs/remotes/origin/main",
-                worktrees: tierdropWorktrees
-            ),
+            RepoGroup(id: "~/code/lumen", repoPath: "~/code/lumen", repoName: "lumen",
+                      defaultBranch: "refs/remotes/origin/main", worktrees: lumen),
+            RepoGroup(id: "~/code/fjord", repoPath: "~/code/fjord", repoName: "fjord",
+                      defaultBranch: "refs/remotes/origin/main", worktrees: fjord),
         ]
     }
 }
