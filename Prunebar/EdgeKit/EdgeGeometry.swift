@@ -225,7 +225,7 @@ struct EdgeLayout: Equatable, Sendable {
         if isCorner {
             let rho = cornerArcRadius(open)
             let m: CGFloat = 14
-            return rect(map(m, m), map(m + rho * 0.72, m + rho * 0.38))
+            return rect(map(m, m), map(m + rho * 0.66, m + rho * 0.56))
         }
         let side = open.fillet + 16
         let top: CGFloat
