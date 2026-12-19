@@ -89,6 +89,8 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
 
+                EdgeSettingsView(controller: PrunebarEdge.shared.controller)
+
                 Section {
                     Picker("Panel Appearance", selection: $store.appearanceMode) {
                         ForEach(AppearanceMode.allCases) { mode in
@@ -114,7 +116,7 @@ struct SettingsView: View {
             }
             .formStyle(.grouped)
         }
-        .frame(width: 470, height: store.isDemoMode ? 480 : 440)
+        .frame(width: 470, height: store.isDemoMode ? 700 : 660)
     }
 
     private var appearanceFooterText: String {

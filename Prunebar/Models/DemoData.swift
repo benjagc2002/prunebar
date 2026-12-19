@@ -3,6 +3,7 @@ import Foundation
 /// Fake repos with fake paths, used by `-demo YES` and by the snapshot exporter. Nothing here touches the disk.
 enum DemoData {
     static let freeDiskBytes: Int64 = 142_400_000_000
+    static let volumeTotalBytes: Int64 = 494_400_000_000
 
     private static let day: TimeInterval = 86_400
 

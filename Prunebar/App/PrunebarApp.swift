@@ -16,6 +16,7 @@ struct PrunebarApp: App {
         let store = WorktreeStore()
         store.onFreed = { FreedIslandController.shared.show($0) }
         _store = State(initialValue: store)
+        PrunebarEdge.shared.start(store: store)
 
         // `-islandDemo YES` drops the freed island once, a second after launch (visual check; no pruning involved).
         if UserDefaults.standard.bool(forKey: "islandDemo") {

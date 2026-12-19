@@ -4,6 +4,7 @@ import SwiftUI
 struct DiskTreemapView: View {
     let breakdown: DiskBreakdown
     let palette: ThemePalette
+    var height: CGFloat = DiskTreemapView.height
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = false
@@ -49,7 +50,7 @@ struct DiskTreemapView: View {
                 }
             }
         }
-        .frame(height: Self.height)
+        .frame(height: height)
         .padding(gap)
         .onAppear { appeared = true }
         .accessibilityElement(children: .ignore)

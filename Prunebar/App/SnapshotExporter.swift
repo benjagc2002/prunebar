@@ -46,7 +46,55 @@ enum SnapshotExporter {
         }
         render(icons, scheme: .dark, to: output.appendingPathComponent("menubar-icon.png"))
 
+        exportEdgeKit(to: output.appendingPathComponent("edgekit", isDirectory: true))
+
         exit(0)
+    }
+
+    /// EdgeKit: the drawer, notch and a corner open and collapsed, with demo data, nothing to free, and a nearly full disk.
+    static func exportEdgeKit(to dir: URL) {
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let suite = UserDefaults(suiteName: "prunebar.snapshot.edge") ?? .standard
+        let store = WorktreeStore(defaults: suite, isDemoMode: true, startBackgroundTimer: false)
+        let demo = store.edgeSummary
+        let clean = EdgeSummary(breakdown: DiskBreakdown(items: store.allWorktrees.filter { $0.safety != .safe }),
+                                freeBytes: demo.freeBytes, volumeBytes: demo.volumeBytes)
+        let low = EdgeSummary(breakdown: demo.breakdown, freeBytes: 38_000_000_000, volumeBytes: demo.volumeBytes)
+
+        let frame = CGRect(x: 0, y: 0, width: 900, height: 560)
+        let plain = EdgeScreen(frame: frame, visibleFrame: CGRect(x: 0, y: 70, width: 900, height: 466))
+        let notched = EdgeScreen(frame: frame, visibleFrame: CGRect(x: 0, y: 70, width: 900, height: 458),
+                                 notch: EdgeNotch(width: 200, height: 32))
+        let cases: [(String, EdgeSummary, EdgeScreen, EdgePlacement, Bool)] = [
+            ("drawer-left", demo, plain, .left(position: 0.35), true),
+            ("drawer-left", demo, plain, .left(position: 0.35), false),
+            ("drawer-left-clean", clean, plain, .left(position: 0.35), true),
+            ("drawer-left-lowdisk", low, plain, .left(position: 0.35), false),
+            ("notch", demo, notched, .notch, true),
+            ("notch-clean", clean, notched, .notch, true),
+            ("corner-bottomRight", demo, plain, .bottomRight, true),
+            ("corner-bottomRight-clean", clean, plain, .bottomRight, true),
+            ("corner-topLeft", low, plain, .topLeft, true),
+        ]
+        for (name, summary, screen, placement, isOpen) in cases {
+            let content: EdgeContentBuilder = { kind, size in
+                AnyView(PrunebarEdgeContent(summary: summary, kind: kind, size: size))
+            }
+            let scene = EdgePreviewScene(screen: screen, placement: placement, open: isOpen,
+                                         accent: PrunebarEdge.accent, needsAttention: summary.needsAttention,
+                                         attention: PrunebarEdge.attention, content: content)
+            render(scene.environment(\.colorScheme, .dark).fixedSize(), scheme: .dark,
+                   to: dir.appendingPathComponent("\(name)-\(isOpen ? "open" : "collapsed").png"))
+        }
+        for (code, path) in [("en", Bundle.main.path(forResource: "en", ofType: "lproj")),
+                             ("es", Bundle.main.path(forResource: "es", ofType: "lproj"))] {
+            guard let path, let bundle = Bundle(path: path) else { continue }
+            EdgeL10n.bundle = bundle
+            let view = EdgeSettingsSnapshot(configuration: EdgeConfiguration(placement: PrunebarEdge.defaultPlacement))
+                .environment(\.colorScheme, .dark).fixedSize()
+            render(view, scheme: .dark, to: dir.appendingPathComponent("settings-\(code).png"))
+        }
+        EdgeL10n.bundle = .main
     }
 
     private static func iconStrip(background: Color, fraction: Double, title: String, dark: Bool = true) -> some View {
@@ -98,6 +146,24 @@ enum SnapshotExporter {
         guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
         host.cacheDisplay(in: host.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: destination)
+    }
+}
+
+/// The EdgeKit settings section inside a grouped form, as it sits in the Settings window.
+private struct EdgeSettingsSnapshot: View {
+    @State var configuration: EdgeConfiguration
+
+    init(configuration: EdgeConfiguration) {
+        _configuration = State(initialValue: configuration)
+    }
+
+    var body: some View {
+        Form {
+            EdgeSettingsSection(configuration: $configuration, warnings: [],
+                                displayNames: ["Built-in Retina Display"], accent: PrunebarEdge.accent)
+        }
+        .formStyle(.grouped)
+        .frame(width: 470, height: 560)
     }
 }
 

@@ -1,0 +1,140 @@
+import AppKit
+import CoreGraphics
+import Foundation
+
+/// Hot Corners the user configured in System Settings (`wvous-*-corner`; a value above 1 means an action is set).
+struct EdgeHotCorners: Equatable, Sendable {
+    var active: Set<EdgeCorner> = []
+
+    static let keys: [(EdgeCorner, String)] = [
+        (.topLeft, "wvous-tl-corner"), (.topRight, "wvous-tr-corner"),
+        (.bottomLeft, "wvous-bl-corner"), (.bottomRight, "wvous-br-corner"),
+    ]
+
+    static func parse(_ prefs: [String: Any]) -> EdgeHotCorners {
+        var set: Set<EdgeCorner> = []
+        for (corner, key) in keys {
+            let value = (prefs[key] as? NSNumber)?.intValue ?? (prefs[key] as? Int) ?? 0
+            if value > 1 { set.insert(corner) }
+        }
+        return EdgeHotCorners(active: set)
+    }
+}
+
+/// What the Dock and Hot Corners say right now (read-only: nothing here changes a system setting).
+struct EdgeSystemInfo: Equatable, Sendable {
+    var dock = EdgeDock()
+    var hotCorners = EdgeHotCorners()
+
+    static func parse(dockPreferences prefs: [String: Any]) -> EdgeSystemInfo {
+        EdgeSystemInfo(dock: .parse(prefs), hotCorners: .parse(prefs))
+    }
+
+    static func read() -> EdgeSystemInfo {
+        let keys = ["orientation", "autohide"] + EdgeHotCorners.keys.map(\.1)
+        var prefs: [String: Any] = [:]
+        for key in keys {
+            if let v = CFPreferencesCopyAppValue(key as CFString, "com.apple.dock" as CFString) { prefs[key] = v }
+        }
+        return parse(dockPreferences: prefs)
+    }
+}
+
+/// Dial (a sibling menu-bar app) claims the middle of the right edge; stay out of its way.
+enum EdgeDialCompanion {
+    static let bundleIdentifier = "io.github.benjagc2002.dial"
+    static let occupiedPositions: ClosedRange<Double> = 0.35...0.65
+
+    static func isRunning(bundleIDs: [String?]) -> Bool {
+        bundleIDs.contains { $0 == bundleIdentifier }
+    }
+
+    /// The only spot Dial takes: the right edge, around its middle.
+    static func occupies(_ placement: EdgePlacement) -> Bool {
+        if case .right = placement, let p = placement.position { return occupiedPositions.contains(p) }
+        return false
+    }
+
+    static func hides(_ placement: EdgePlacement, dialRunning: Bool) -> Bool {
+        dialRunning && occupies(placement)
+    }
+}
+
+/// Inline warnings the settings section shows.
+enum EdgeWarning: Equatable, Sendable {
+    case hotCorner(EdgeCorner)
+    case dockAutohide(EdgeSide)
+    case dialOccupies
+
+    static func warnings(for config: EdgeConfiguration, system: EdgeSystemInfo, dialRunning: Bool) -> [EdgeWarning] {
+        var out: [EdgeWarning] = []
+        if let corner = config.placement.corner, system.hotCorners.active.contains(corner) {
+            out.append(.hotCorner(corner))
+        }
+        if system.dock.autohide, config.placement.touchedSides.contains(system.dock.side) {
+            out.append(.dockAutohide(system.dock.side))
+        }
+        if EdgeDialCompanion.hides(config.placement, dialRunning: dialRunning) {
+            out.append(.dialOccupies)
+        }
+        return out
+    }
+}
+
+struct EdgeDisplayInfo: Equatable, Sendable {
+    var name: String
+    var frame: CGRect
+}
+
+enum EdgeDisplayResolver {
+    /// Index of the display that hosts the shape. `displays[0]` is the one with the menu bar.
+    /// A named display that is not connected falls back to the menu-bar display.
+    static func index(for choice: EdgeDisplayChoice, displays: [EdgeDisplayInfo], pointer: CGPoint) -> Int? {
+        guard !displays.isEmpty else { return nil }
+        switch choice {
+        case .menuBar: return 0
+        case .pointer: return displays.firstIndex { $0.frame.contains(pointer) } ?? 0
+        case .named(let name): return displays.firstIndex { $0.name == name } ?? 0
+        }
+    }
+}
+
+/// Is an app covering `screen` in full screen? (Pure: window bounds are passed in, in AppKit coordinates.)
+enum EdgeFullScreen {
+    static func isFullScreen(screen: EdgeScreen, windowBounds: [CGRect]) -> Bool {
+        let notchH = screen.notch?.height ?? 0
+        // Full screen hides the menu bar: nothing is reserved at the top beyond the notch.
+        guard screen.visibleFrame.maxY >= screen.frame.maxY - notchH - 0.5 else { return false }
+        return windowBounds.contains { w in
+            w.width >= screen.frame.width - 1 && w.height >= screen.frame.height - notchH - 1
+                && w.midX > screen.frame.minX && w.midX < screen.frame.maxX
+        }
+    }
+}
+
+/// Everything that decides whether the shape is on screen at all.
+enum EdgeVisibility {
+    static func shouldShow(config: EdgeConfiguration, dialRunning: Bool, fullScreenActive: Bool) -> Bool {
+        guard config.enabled else { return false }
+        if EdgeDialCompanion.hides(config.placement, dialRunning: dialRunning) { return false }
+        if config.hideInFullScreen && fullScreenActive { return false }
+        return true
+    }
+}
+
+/// Open when the pointer reaches the hot strip; stays open while it is inside the silhouette (× slack).
+enum EdgePointerLogic {
+    static func shouldBeOpen(wasOpen: Bool, pointer: CGPoint, layout: EdgeLayout) -> Bool {
+        wasOpen ? layout.openContains(pointer, slack: EdgeLayout.openSlack) : layout.hoverZonesContain(pointer)
+    }
+}
+
+/// Behaviour constants shared by controller and tests.
+enum EdgeTiming {
+    static let closeDelay: TimeInterval = 0.45
+    static let openResponse = 0.42, openDamping = 0.74
+    static let closeResponse = 0.32, closeDamping = 0.95
+    static let reducedMotionDuration = 0.12
+    /// Content starts fading in once the shape is this far open.
+    static let contentStart = 0.45
+}

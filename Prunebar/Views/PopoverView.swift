@@ -513,6 +513,15 @@ struct PopoverView: View {
 
             Spacer()
 
+            let edge = PrunebarEdge.shared.controller
+            FooterIconButton(
+                systemName: edge.configuration.enabled ? "eye" : "eye.slash",
+                tooltip: NSLocalizedString(edge.configuration.enabled ? "prunebar.edge.hide" : "prunebar.edge.show", comment: ""),
+                palette: palette
+            ) {
+                edge.configuration.enabled.toggle()
+            }
+
             FooterIconButton(
                 systemName: "arrow.clockwise",
                 tooltip: "Rescan now",

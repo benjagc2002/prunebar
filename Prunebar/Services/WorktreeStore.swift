@@ -49,6 +49,7 @@ final class WorktreeStore {
     var activeWorktreeID: String?
     var lastScanned: Date?
     var freeDiskBytes: Int64?
+    var volumeTotalBytes: Int64?
     var statusBanner: String?
     var errorMessage: String?
     var pendingConfirmation: PendingConfirmation?
@@ -82,10 +83,12 @@ final class WorktreeStore {
             self.settings = ScanSettings(roots: ["~/code"], depth: ScanSettings.defaultDepth)
             self.repos = DemoData.sampleRepos()
             self.freeDiskBytes = DemoData.freeDiskBytes
+            self.volumeTotalBytes = DemoData.volumeTotalBytes
             self.lastScanned = Date()
         } else {
             self.settings = ScanSettings.load(from: defaults)
             self.freeDiskBytes = DiskUsageCalculator.volumeAvailableCapacityForImportantUsage()
+            self.volumeTotalBytes = DiskUsageCalculator.volumeTotalCapacity()
             if startBackgroundTimer {
                 startPeriodicScanning()
                 Task { await refresh(forceSizeRefresh: false) }
@@ -107,6 +110,11 @@ final class WorktreeStore {
 
     var breakdown: DiskBreakdown {
         DiskBreakdown(items: allWorktrees)
+    }
+
+    /// What the screen-edge shape reads.
+    var edgeSummary: EdgeSummary {
+        EdgeSummary(breakdown: breakdown, freeBytes: freeDiskBytes, volumeBytes: volumeTotalBytes)
     }
 
     /// `safeFraction` is the share of worktree disk usage that is safe to free; nil (plain glyph) when nothing is.

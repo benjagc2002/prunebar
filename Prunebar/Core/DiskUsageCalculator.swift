@@ -95,4 +95,11 @@ enum DiskUsageCalculator {
         }
         return values.volumeAvailableCapacityForImportantUsage
     }
+
+    /// Total size of the volume in bytes.
+    static func volumeTotalCapacity(atPath path: String = NSHomeDirectory()) -> Int64? {
+        let url = URL(fileURLWithPath: path)
+        guard let values = try? url.resourceValues(forKeys: [.volumeTotalCapacityKey]) else { return nil }
+        return values.volumeTotalCapacity.map(Int64.init)
+    }
 }
