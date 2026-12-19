@@ -4,6 +4,8 @@ A native macOS menu bar app that finds git worktrees left behind by AI coding ag
 
 Built with Swift 6 and SwiftUI. No Electron, no background daemons, and zero third-party dependencies.
 
+**[⬇ Download Prunebar for macOS](https://github.com/benjagc2002/prunebar/releases/latest/download/Prunebar.dmg)** — signed and notarized by Apple, macOS 14 Sonoma or later. Open the disk image and drag Prunebar to Applications.
+
 ## The Problem
 
 AI coding agents love `git worktree` — every session spins up an isolated checkout under `.claude/worktrees/`, sibling folders, or workspace directories. Weeks later, dozens of forgotten worktrees sit around with full `node_modules/`, `build/`, `Pods/`, or `target/` trees quietly consuming tens of gigabytes of disk space.
@@ -69,7 +71,7 @@ Prunebar **never deletes git branches** and re-verifies live git status right be
 - **Four appearance modes** — Automatic (follows macOS light/dark), Light (`#F6F6F7`), Dark (pure black `#000`), and Glass (translucent behind-window material that falls back to Dark when *Reduce transparency* is enabled).
 - **Lightweight refresh** — rescans automatically every 30 minutes, on popover open (throttled), or manually.
 
-## Install (Build from Source)
+## Build from Source
 
 ### Requirements
 
