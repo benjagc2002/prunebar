@@ -30,7 +30,7 @@
 "edge.side.bottom" = "bottom";
 "edge.warning.hotCorner" = "%@ has a Hot Corner set in System Settings, so pointing there also triggers its action.";
 "edge.warning.dockAutohide" = "The Dock auto-hides on the %@ edge and will pop up over this spot. Turn off auto-hide or pick another spot.";
-"edge.warning.dial" = "Dial lives in this spot and takes priority, so this stays hidden while Dial is running. Move it off the middle of the right edge.";
+"edge.warning.reserved" = "Another app reserves this spot, so this stays hidden while it runs. Move it off the middle of the right edge.";
 
 /* Prunebar edge content */
 "prunebar.edge.title" = "Worktrees";

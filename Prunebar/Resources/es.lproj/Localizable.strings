@@ -30,7 +30,7 @@
 "edge.side.bottom" = "inferior";
 "edge.warning.hotCorner" = "%@ tiene una Esquina activa en Ajustes del Sistema, así que al apuntar ahí también se ejecuta su acción.";
 "edge.warning.dockAutohide" = "El Dock se oculta automáticamente en el borde %@ y aparecerá sobre este lugar. Desactiva ocultar el Dock o elige otro lugar.";
-"edge.warning.dial" = "Dial vive en este lugar y tiene prioridad, así que esto queda oculto mientras Dial esté abierto. Muévelo del centro del borde derecho.";
+"edge.warning.reserved" = "Otra app tiene reservado este lugar, así que esto queda oculto mientras esté abierta. Muévelo del centro del borde derecho.";
 
 /* Prunebar edge content */
 "prunebar.edge.title" = "Worktrees";

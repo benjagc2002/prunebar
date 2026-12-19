@@ -239,7 +239,7 @@ enum EdgeSettingsLabels {
         switch warning {
         case .hotCorner(let c): EdgeL10n.f("edge.warning.hotCorner", EdgeL10n.t("edge.spot.\(c.rawValue)"))
         case .dockAutohide(let s): EdgeL10n.f("edge.warning.dockAutohide", side(s))
-        case .dialOccupies: EdgeL10n.t("edge.warning.dial")
+        case .spotReserved: EdgeL10n.t("edge.warning.reserved")
         }
     }
 }

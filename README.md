@@ -12,6 +12,16 @@ Deleting directories by hand is risky: you might wipe uncommitted edits, unpushe
 
 ## Screenshots
 
+### Lives at the screen edge
+
+Prunebar can live hidden on the left edge of the screen (the default), a corner, the notch or another edge, and slide open when you point at it: a map of your worktrees sized by disk use, colored by safety, with a **Prune** button that goes through the same confirmation as the popover. It never takes focus and turns its collapsed hint red when free disk space falls under 10 %. Pick the spot, size and display in **Settings → Live at the edge**.
+
+| Left edge, open | Settings |
+| :---: | :---: |
+| <img src="docs/edge-drawer.png" width="320" alt="Prunebar drawer open on the left edge"> | <img src="docs/edge-settings.png" width="300" alt="Edge settings"> |
+
+### Menu bar popover
+
 | Light | Dark | Glass |
 | :---: | :---: | :---: |
 | ![Prunebar Light](docs/popover-light.png) | ![Prunebar Dark](docs/popover-dark.png) | ![Prunebar Glass](docs/popover-glass.png) |
@@ -51,8 +61,8 @@ Prunebar **never deletes git branches** and re-verifies live git status right be
 
 ## Features
 
-- **Ring hero** — a segmented donut of worktree disk usage by safety class (safe green, review yellow, unpushed blue, dirty/locked gray) with the total in the center, a big "3.3 GB safe to free" headline, one green **Prune N safe** button, and a legend with the size of each class.
-- **Grouped by class** — safe worktrees first, largest first inside each group, each row with a small ring in its class color, `repo/branch`, a one-line summary (`merged · pushed · idle 54 d`) and its allocated size.
+- **Disk map** — a treemap of worktree disk usage where each block is sized by bytes and colored by safety class (safe green, review yellow, unpushed blue, dirty/locked gray), with the free disk space and one green **Prune N safe** button underneath.
+- **Grouped by class** — safe worktrees first, largest first inside each group, each row with a dot in its class color, `repo/branch`, a one-line summary (`merged · pushed · idle 54 d`) and its allocated size.
 - **Menu bar ring** — a tiny ring showing the fraction of worktree disk usage that is safe to free, next to the reclaimable size; a plain branch glyph when nothing is waiting.
 - **Freed island** — a non-activating panel that drops from the top edge after a prune and hides itself.
 - **Automatic discovery** — scans configurable root folders (defaults to existing `~/Developer`, `~/Projects`, and `~/code`, depth 3) for main `.git` repositories, then calls `git worktree list --porcelain` so worktrees anywhere on disk are found.

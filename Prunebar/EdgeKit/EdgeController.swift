@@ -66,13 +66,13 @@ final class EdgeController: NSObject {
     var accessibilityValue = "" { didSet { model.accessibilityValue = accessibilityValue } }
 
     private(set) var systemInfo = EdgeSystemInfo()
-    private(set) var dialRunning = false
+    private(set) var spotClaimed = false
     private(set) var displayNames: [String] = []
     private(set) var isFullScreenActive = false
 
     var isOpen: Bool { model.isOpen }
     var layout: EdgeLayout { model.layout }
-    var warnings: [EdgeWarning] { EdgeWarning.warnings(for: configuration, system: systemInfo, dialRunning: dialRunning) }
+    var warnings: [EdgeWarning] { EdgeWarning.warnings(for: configuration, system: systemInfo, spotClaimed: spotClaimed) }
 
     @ObservationIgnored let model: EdgeModel
     @ObservationIgnored private let defaults: UserDefaults
@@ -119,7 +119,7 @@ final class EdgeController: NSObject {
         ws.addObserver(self, selector: #selector(spaceChanged), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
-        dialRunning = EdgeDialCompanion.isRunning(bundleIDs: NSWorkspace.shared.runningApplications.map(\.bundleIdentifier))
+        spotClaimed = EdgeReservedSpot.isClaimed(infoValues: NSWorkspace.shared.runningApplications.map(Self.reservationValue))
 
         let host = EdgeHostingView(rootView: EdgeSurfaceView(model: model))
         host.controller = self
@@ -179,7 +179,7 @@ final class EdgeController: NSObject {
     }
 
     private func updateVisibility() {
-        let show = EdgeVisibility.shouldShow(config: configuration, dialRunning: dialRunning, fullScreenActive: isFullScreenActive)
+        let show = EdgeVisibility.shouldShow(config: configuration, spotClaimed: spotClaimed, fullScreenActive: isFullScreenActive)
         if show {
             panel.orderFrontRegardless()
         } else {
@@ -197,19 +197,24 @@ final class EdgeController: NSObject {
         model.reduceTransparency = ws.accessibilityDisplayShouldReduceTransparency
     }
 
+    /// The app's `EdgeKitReservesRightEdge` Info.plist value, if any.
+    private static func reservationValue(_ app: NSRunningApplication) -> Any? {
+        app.bundleURL.flatMap { Bundle(url: $0)?.object(forInfoDictionaryKey: EdgeReservedSpot.infoKey) }
+    }
+
     @objc private func appLaunched(_ note: Notification) {
         guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-              app.bundleIdentifier == EdgeDialCompanion.bundleIdentifier else { return }
-        dialRunning = true
+              EdgeReservedSpot.isClaimed(infoValues: [Self.reservationValue(app)]) else { return }
+        spotClaimed = true
         updateVisibility()
     }
 
     @objc private func appTerminated(_ note: Notification) {
         guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-              app.bundleIdentifier == EdgeDialCompanion.bundleIdentifier else { return }
+              EdgeReservedSpot.isClaimed(infoValues: [Self.reservationValue(app)]) else { return }
         // The terminating app can still be listed; judge by the rest.
         let others = NSWorkspace.shared.runningApplications.filter { $0.processIdentifier != app.processIdentifier }
-        dialRunning = EdgeDialCompanion.isRunning(bundleIDs: others.map(\.bundleIdentifier))
+        spotClaimed = EdgeReservedSpot.isClaimed(infoValues: others.map(Self.reservationValue))
         updateVisibility()
     }
 

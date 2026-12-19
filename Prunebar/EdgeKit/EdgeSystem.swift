@@ -40,23 +40,26 @@ struct EdgeSystemInfo: Equatable, Sendable {
     }
 }
 
-/// Dial (a sibling menu-bar app) claims the middle of the right edge; stay out of its way.
-enum EdgeDialCompanion {
-    static let bundleIdentifier = "io.github.benjagc2002.dial"
-    static let occupiedPositions: ClosedRange<Double> = 0.35...0.65
+/// Another app can reserve the middle of the right edge by declaring
+/// `EdgeKitReservesRightEdge = YES` in its Info.plist. While such an app runs, a shape placed
+/// there steps aside instead of fighting it for the pointer.
+enum EdgeReservedSpot {
+    static let infoKey = "EdgeKitReservesRightEdge"
+    static let reservedPositions: ClosedRange<Double> = 0.35...0.65
 
-    static func isRunning(bundleIDs: [String?]) -> Bool {
-        bundleIDs.contains { $0 == bundleIdentifier }
+    /// `infoValues`: each running app's value for `infoKey` (nil when absent).
+    static func isClaimed(infoValues: [Any?]) -> Bool {
+        infoValues.contains { ($0 as? Bool) == true || ($0 as? NSNumber)?.boolValue == true }
     }
 
-    /// The only spot Dial takes: the right edge, around its middle.
-    static func occupies(_ placement: EdgePlacement) -> Bool {
-        if case .right = placement, let p = placement.position { return occupiedPositions.contains(p) }
+    /// The only spot that can be reserved: the right edge, around its middle.
+    static func covers(_ placement: EdgePlacement) -> Bool {
+        if case .right = placement, let p = placement.position { return reservedPositions.contains(p) }
         return false
     }
 
-    static func hides(_ placement: EdgePlacement, dialRunning: Bool) -> Bool {
-        dialRunning && occupies(placement)
+    static func hides(_ placement: EdgePlacement, spotClaimed: Bool) -> Bool {
+        spotClaimed && covers(placement)
     }
 }
 
@@ -64,9 +67,9 @@ enum EdgeDialCompanion {
 enum EdgeWarning: Equatable, Sendable {
     case hotCorner(EdgeCorner)
     case dockAutohide(EdgeSide)
-    case dialOccupies
+    case spotReserved
 
-    static func warnings(for config: EdgeConfiguration, system: EdgeSystemInfo, dialRunning: Bool) -> [EdgeWarning] {
+    static func warnings(for config: EdgeConfiguration, system: EdgeSystemInfo, spotClaimed: Bool) -> [EdgeWarning] {
         var out: [EdgeWarning] = []
         if let corner = config.placement.corner, system.hotCorners.active.contains(corner) {
             out.append(.hotCorner(corner))
@@ -74,8 +77,8 @@ enum EdgeWarning: Equatable, Sendable {
         if system.dock.autohide, config.placement.touchedSides.contains(system.dock.side) {
             out.append(.dockAutohide(system.dock.side))
         }
-        if EdgeDialCompanion.hides(config.placement, dialRunning: dialRunning) {
-            out.append(.dialOccupies)
+        if EdgeReservedSpot.hides(config.placement, spotClaimed: spotClaimed) {
+            out.append(.spotReserved)
         }
         return out
     }
@@ -126,9 +129,9 @@ enum EdgeFullScreen {
 
 /// Everything that decides whether the shape is on screen at all.
 enum EdgeVisibility {
-    static func shouldShow(config: EdgeConfiguration, dialRunning: Bool, fullScreenActive: Bool) -> Bool {
+    static func shouldShow(config: EdgeConfiguration, spotClaimed: Bool, fullScreenActive: Bool) -> Bool {
         guard config.enabled else { return false }
-        if EdgeDialCompanion.hides(config.placement, dialRunning: dialRunning) { return false }
+        if EdgeReservedSpot.hides(config.placement, spotClaimed: spotClaimed) { return false }
         if config.hideInFullScreen && fullScreenActive { return false }
         return true
     }
