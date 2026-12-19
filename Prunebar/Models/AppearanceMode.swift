@@ -159,6 +159,14 @@ struct ThemePalette: Sendable {
         }
     }
 
+    /// Thin separator between list rows (~6% ink).
+    var hairline: Color {
+        switch resolved {
+        case .light: Color.black.opacity(0.06)
+        case .dark, .glass: Color.white.opacity(0.06)
+        }
+    }
+
     var rowHoverBackground: Color {
         switch resolved {
         case .light: Color.black.opacity(0.045)

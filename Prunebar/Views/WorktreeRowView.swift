@@ -19,20 +19,16 @@ struct WorktreeRowView: View {
         let accent = palette.accent(for: item.safety)
 
         HStack(spacing: 10) {
-            ProgressRing(
-                fraction: max(0.14, sizeFraction),
-                color: accent,
-                track: palette.ringTrack,
-                size: 20,
-                lineWidth: 3.5
-            )
-            .help(item.safety.detailedLabel)
+            Circle()
+                .fill(accent)
+                .frame(width: 7, height: 7)
+                .help(item.safety.detailedLabel)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 0) {
                     Text("\(item.repoName)/")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(palette.tertiaryText)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(palette.tertiaryText.opacity(0.85))
                         .lineLimit(1)
                     Text(item.displayName)
                         .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
@@ -51,21 +47,23 @@ struct WorktreeRowView: View {
             Spacer(minLength: 6)
 
             Text(ByteFormatter.format(item.sizeBytes))
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(palette.primaryText)
-                .monospacedDigit()
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .foregroundStyle(palette.secondaryText)
                 .lineLimit(1)
 
             actionControl
                 .frame(width: 72, alignment: .trailing)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(isHovered ? palette.rowHoverBackground : .clear)
-        )
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+        .background(isHovered ? palette.rowHoverBackground : .clear)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(palette.hairline)
+                .frame(height: 0.5)
+                .padding(.leading, 14)
+        }
         .onHover { hovering in
             withAnimation(.easeOut(duration: 0.12)) {
                 isHovered = hovering

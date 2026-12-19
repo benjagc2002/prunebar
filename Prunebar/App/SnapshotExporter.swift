@@ -92,7 +92,7 @@ enum SnapshotExporter {
         window.contentView = host
         window.orderFrontRegardless()
         host.layoutSubtreeIfNeeded()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
 
         defer { window.orderOut(nil) }
         guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }

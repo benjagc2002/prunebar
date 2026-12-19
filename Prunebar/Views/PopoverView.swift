@@ -155,7 +155,6 @@ struct PopoverView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 8)
                     .padding(.bottom, 16)
                 }
                 .frame(maxHeight: 290)
@@ -176,110 +175,48 @@ struct PopoverView: View {
 
     @ViewBuilder
     private func heroView(breakdown: DiskBreakdown, palette: ThemePalette) -> some View {
-        VStack(spacing: 14) {
-            ZStack {
-                SegmentedRing(segments: breakdown.segments, palette: palette)
+        VStack(spacing: 0) {
+            DiskTreemapView(breakdown: breakdown, palette: palette)
 
-                VStack(spacing: 0) {
-                    HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(breakdown.centerParts.value)
-                            .font(.system(size: 50, weight: .bold))
-                            .tracking(-1.5)
-                            .foregroundStyle(palette.primaryText)
-                        Text(breakdown.centerParts.unit)
-                            .font(.system(size: 19, weight: .semibold))
-                            .foregroundStyle(palette.secondaryText)
-                    }
-                    .monospacedDigit()
-                    .minimumScaleFactor(0.6)
-                    .lineLimit(1)
-
-                    Text(breakdown.worktreeCountLabel)
-                        .font(.system(size: 13))
-                        .foregroundStyle(palette.tertiaryText)
-                }
-                .frame(width: 118)
-            }
-
-            headlineView(breakdown: breakdown, palette: palette)
-
-            if let title = breakdown.pruneButtonTitle {
-                Button {
-                    store.requestCleanAllSafe()
-                } label: {
-                    Text(title)
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Color.black)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 44)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(palette.neonGreen)
-                                .shadow(color: palette.isLight ? .clear : palette.neonGreen.opacity(0.30), radius: 10, y: 2)
-                        )
-                }
-                .buttonStyle(.plain)
-                .disabled(store.isScanning || store.isPerformingAction)
-                .opacity(store.isScanning || store.isPerformingAction ? 0.5 : 1)
-                .help("Remove all \(breakdown.safeCount) safe worktrees (\(ByteFormatter.format(breakdown.safeBytes))) after confirmation")
-            }
-
-            HStack(spacing: 6) {
-                ForEach(DiskBreakdown.displayOrder, id: \.self) { safety in
-                    legendChip(safety: safety, breakdown: breakdown, palette: palette)
-                }
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 16)
-        .padding(.bottom, 14)
-    }
-
-    @ViewBuilder
-    private func headlineView(breakdown: DiskBreakdown, palette: ThemePalette) -> some View {
-        Group {
-            if let value = breakdown.headlineValue {
-                Text(value).foregroundStyle(palette.accent(for: .safe))
-                    + Text(" " + breakdown.headlineSuffix).foregroundStyle(palette.primaryText)
-            } else {
-                Text(breakdown.headlineSuffix).foregroundStyle(palette.secondaryText)
-            }
-        }
-        .font(.system(size: 25, weight: .bold))
-        .tracking(-0.5)
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
-        .accessibilityLabel(breakdown.headline)
-    }
-
-    @ViewBuilder
-    private func legendChip(safety: SafetyClass, breakdown: DiskBreakdown, palette: ThemePalette) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 4.5) {
-                Circle()
-                    .fill(palette.accent(for: safety))
-                    .frame(width: 7, height: 7)
-                Text(safety.shortLabel)
-                    .font(.system(size: 10.5, weight: .semibold))
+            HStack(spacing: 10) {
+                Text(summaryLine(breakdown: breakdown))
+                    .font(.system(size: 12))
                     .foregroundStyle(palette.secondaryText)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .accessibilityLabel(summaryLine(breakdown: breakdown))
+
+                Spacer(minLength: 4)
+
+                if let title = breakdown.pruneButtonTitle {
+                    Button {
+                        store.requestCleanAllSafe()
+                    } label: {
+                        Text(title)
+                            .font(.system(size: 12.5, weight: .bold))
+                            .foregroundStyle(Color.black)
+                            .padding(.horizontal, 14)
+                            .frame(height: 28)
+                            .background(Capsule(style: .continuous).fill(palette.neonGreen))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(store.isScanning || store.isPerformingAction)
+                    .opacity(store.isScanning || store.isPerformingAction ? 0.5 : 1)
+                    .help("Remove all \(breakdown.safeCount) safe worktrees (\(ByteFormatter.format(breakdown.safeBytes))) after confirmation")
+                }
             }
-            Text(ByteFormatter.format(breakdown.bytes(for: safety)))
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(palette.primaryText)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+            .padding(.horizontal, 14)
+            .padding(.top, 4)
+            .padding(.bottom, 12)
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(palette.cardBackground)
-        )
-        .help(safety.detailedLabel)
-        .accessibilityElement(children: .combine)
+    }
+
+    private func summaryLine(breakdown: DiskBreakdown) -> String {
+        var line = "\(ByteFormatter.format(breakdown.totalBytes)) in \(breakdown.worktreeCountLabel)"
+        if let free = store.freeDiskBytes {
+            line += " · \(ByteFormatter.format(free)) free"
+        }
+        return line
     }
 
     @ViewBuilder
@@ -301,9 +238,9 @@ struct PopoverView: View {
                 .foregroundStyle(palette.tertiaryText)
                 .monospacedDigit()
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 14)
         .padding(.top, 10)
-        .padding(.bottom, 3)
+        .padding(.bottom, 4)
     }
 
     @ViewBuilder
@@ -568,14 +505,9 @@ struct PopoverView: View {
                 Text("Scanning…")
                     .font(.system(size: 12))
                     .foregroundStyle(palette.tertiaryText)
-            } else if let free = store.freeDiskBytes {
-                Text("\(ByteFormatter.format(free)) free")
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.tertiaryText)
-                    .monospacedDigit()
             }
 
-            Text("· branches are kept")
+            Text("Branches are kept")
                 .font(.system(size: 12))
                 .foregroundStyle(palette.tertiaryText.opacity(0.8))
 
