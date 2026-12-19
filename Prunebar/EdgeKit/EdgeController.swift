@@ -227,23 +227,28 @@ final class EdgeController: NSObject {
     private func refreshFullScreen() {
         var active = false
         if configuration.hideInFullScreen, configuration.enabled {
-            active = EdgeFullScreen.isFullScreen(screen: currentScreen, windowBounds: Self.otherWindowBounds())
+            let windows = Self.onScreenWindows()
+            let menuLayer = Int(CGWindowLevelForKey(.mainMenuWindow))
+            let menuBar = EdgeFullScreen.menuBarVisible(on: currentScreen, windows: windows.map { (layer: $0.layer, bounds: $0.bounds) }, menuLayer: menuLayer)
+            let others = windows.filter { $0.layer == 0 && !$0.mine }.map(\.bounds)
+            active = EdgeFullScreen.isFullScreen(screen: currentScreen, windowBounds: others, menuBarOnScreen: menuBar)
         }
         if active != isFullScreenActive { isFullScreenActive = active }
         updateVisibility()
     }
 
-    /// Bounds of other apps' normal windows on screen, in AppKit coordinates.
-    private static func otherWindowBounds() -> [CGRect] {
+    /// On-screen windows (layer, AppKit-space bounds, ours?). Needs no Screen Recording permission:
+    /// only layer, owner PID and bounds are read, never titles.
+    private static func onScreenWindows() -> [(layer: Int, bounds: CGRect, mine: Bool)] {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
               let primaryHeight = NSScreen.screens.first?.frame.height else { return [] }
         let me = ProcessInfo.processInfo.processIdentifier
         return list.compactMap { w in
-            guard (w[kCGWindowLayer as String] as? Int) == 0,
-                  (w[kCGWindowOwnerPID as String] as? Int32) != me,
+            guard let layer = w[kCGWindowLayer as String] as? Int,
                   let dict = w[kCGWindowBounds as String] as? NSDictionary,
                   let r = CGRect(dictionaryRepresentation: dict) else { return nil }
-            return CGRect(x: r.minX, y: primaryHeight - r.maxY, width: r.width, height: r.height)
+            let mine = (w[kCGWindowOwnerPID as String] as? Int32) == me
+            return (layer, CGRect(x: r.minX, y: primaryHeight - r.maxY, width: r.width, height: r.height), mine)
         }
     }
 

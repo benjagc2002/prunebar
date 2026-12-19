@@ -101,13 +101,25 @@ enum EdgeDisplayResolver {
 
 /// Is an app covering `screen` in full screen? (Pure: window bounds are passed in, in AppKit coordinates.)
 enum EdgeFullScreen {
-    static func isFullScreen(screen: EdgeScreen, windowBounds: [CGRect]) -> Bool {
+    /// Full screen = the system menu bar is not drawn on this screen AND another app's window covers it.
+    /// (On notched Macs the menu bar is exactly the notch height, so `visibleFrame` alone can't tell a
+    /// zoomed window from a full-screen one — the menu-bar window is the reliable signal.)
+    static func isFullScreen(screen: EdgeScreen, windowBounds: [CGRect], menuBarOnScreen: Bool) -> Bool {
+        guard !menuBarOnScreen else { return false }
         let notchH = screen.notch?.height ?? 0
-        // Full screen hides the menu bar: nothing is reserved at the top beyond the notch.
-        guard screen.visibleFrame.maxY >= screen.frame.maxY - notchH - 0.5 else { return false }
         return windowBounds.contains { w in
             w.width >= screen.frame.width - 1 && w.height >= screen.frame.height - notchH - 1
                 && w.midX > screen.frame.minX && w.midX < screen.frame.maxX
+        }
+    }
+
+    /// Whether a main-menu-level window (the system menu bar) spans the top of `screen`.
+    /// `windows` are (layer, AppKit-space bounds) pairs.
+    static func menuBarVisible(on screen: EdgeScreen, windows: [(layer: Int, bounds: CGRect)], menuLayer: Int) -> Bool {
+        windows.contains { w in
+            w.layer == menuLayer && w.bounds.width >= screen.frame.width * 0.9
+                && abs(w.bounds.maxY - screen.frame.maxY) < 2
+                && w.bounds.midX > screen.frame.minX && w.bounds.midX < screen.frame.maxX
         }
     }
 }
